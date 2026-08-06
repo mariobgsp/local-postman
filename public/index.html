@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Local Postman</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">Local Postman</div>
+  <div class="spacer"></div>
+  <select id="env-select"></select>
+  <button id="env-manage-btn">Variables</button>
+</header>
+<main id="layout">
+  <aside id="sidebar">
+    <div class="sidebar-tabs">
+      <button class="side-tab active" data-side="collections">Collections</button>
+      <button class="side-tab" data-side="history">History</button>
+    </div>
+    <div id="side-collections" class="side-pane">
+      <button id="new-collection-btn">+ New Collection</button>
+      <div id="collection-tree"></div>
+    </div>
+    <div id="side-history" class="side-pane hidden">
+      <button id="clear-history-btn">Clear</button>
+      <div id="history-list"></div>
+    </div>
+  </aside>
+  <section id="workspace">
+    <div id="composer">
+      <div id="composer-line">
+        <select id="method-select">
+          <option>GET</option>
+          <option>POST</option>
+          <option>PUT</option>
+          <option>PATCH</option>
+          <option>DELETE</option>
+          <option>HEAD</option>
+          <option>OPTIONS</option>
+        </select>
+        <input id="url-input" placeholder="https://api.example.com/users" spellcheck="false">
+        <button id="send-btn">Send</button>
+        <button id="save-btn">Save</button>
+      </div>
+      <div id="request-name-line">
+        <input id="name-input" placeholder="Request name (for saving)">
+      </div>
+      <nav class="tabs" id="request-tabs">
+        <button class="tab active" data-tab="params">Params</button>
+        <button class="tab" data-tab="headers">Headers</button>
+        <button class="tab" data-tab="body">Body</button>
+        <button class="tab" data-tab="prescript">Pre-request Script</button>
+        <button class="tab" data-tab="tests">Tests</button>
+      </nav>
+      <div id="request-tab-panes">
+        <div class="pane active" id="pane-params"><div class="kv-editor" id="params-editor"></div></div>
+        <div class="pane" id="pane-headers"><div class="kv-editor" id="headers-editor"></div></div>
+        <div class="pane" id="pane-body">
+          <div class="pane-toolbar">
+            <select id="body-mode-select">
+              <option value="raw">raw</option>
+              <option value="form-data">form-data</option>
+            </select>
+          </div>
+          <textarea id="raw-body" spellcheck="false" placeholder='{"key": "value"}'></textarea>
+          <div class="kv-editor hidden" id="form-editor"></div>
+        </div>
+        <div class="pane" id="pane-prescript">
+          <textarea id="prescript-input" spellcheck="false" placeholder="pm.environment.set('token', 'abc')"></textarea>
+        </div>
+        <div class="pane" id="pane-tests">
+          <textarea id="tests-input" spellcheck="false" placeholder="pm.test('status is 200', () => pm.expect(pm.response.status).to.equal(200));"></textarea>
+        </div>
+      </div>
+    </div>
+    <div id="response">
+      <div id="response-meta">
+        <span id="resp-status"></span>
+        <span id="resp-time"></span>
+        <span id="resp-size"></span>
+        <span id="resp-error"></span>
+      </div>
+      <nav class="tabs" id="response-tabs">
+        <button class="tab active" data-tab="resp-body">Body</button>
+        <button class="tab" data-tab="resp-headers">Headers</button>
+        <button class="tab" data-tab="resp-tests">Test Results</button>
+        <button class="tab" data-tab="resp-console">Console</button>
+      </nav>
+      <div class="pane active" id="pane-resp-body"><pre id="resp-body-pre"></pre></div>
+      <div class="pane" id="pane-resp-headers"><pre id="resp-headers-pre"></pre></div>
+      <div class="pane" id="pane-resp-tests"><div id="resp-tests-list"></div></div>
+      <div class="pane" id="pane-resp-console"><pre id="resp-console-pre"></pre></div>
+    </div>
+  </section>
+</main>
+<div id="modal-overlay" class="hidden">
+  <div id="modal">
+    <h3>Environment Variables</h3>
+    <div id="env-modal-body"></div>
+    <div class="modal-actions">
+      <button id="env-add-btn">+ New Environment</button>
+      <span class="spacer"></span>
+      <button id="env-done-btn">Done</button>
+    </div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "local-postman",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A simple local Postman-like HTTP client",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18.17.0"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^4.21.0"
+  }
+}
