@@ -101,12 +101,14 @@ function makeKvEditor(container, getList) {
   });
   container.addEventListener('click', (e) => {
     if (!e.target.classList.contains('kv-del')) return;
-    const idx = [...container.children].indexOf(e.target.closest('.kv-row'));
+    const row = e.target.closest('.kv-row');
+    const idx = [...container.children].indexOf(row);
     getList().splice(idx, 1);
-    e.target.closest('.kv-row').remove();
+    row.remove();
   });
+  const refresh = () => render();
   render();
-  return container;
+  return { refresh };
 }
 
 function wireTabs(navSel, paneSel) {
@@ -140,6 +142,9 @@ function syncToUi() {
   $('#raw-body').value = state.current.body.raw;
   $('#prescript-input').value = state.current.preScript;
   $('#tests-input').value = state.current.tests;
+  kvParams.refresh();
+  kvHeaders.refresh();
+  kvForm.refresh();
   const isForm = state.current.body.mode === 'form-data';
   $('#raw-body').classList.toggle('hidden', isForm);
   $('#form-editor').classList.toggle('hidden', !isForm);
@@ -332,9 +337,9 @@ async function saveRequest() {
   renderCollections();
 }
 
-makeKvEditor($('#params-editor'), () => state.current.params);
-makeKvEditor($('#headers-editor'), () => state.current.headers);
-makeKvEditor($('#form-editor'), () => state.current.body.form);
+const kvParams = makeKvEditor($('#params-editor'), () => state.current.params);
+const kvHeaders = makeKvEditor($('#headers-editor'), () => state.current.headers);
+const kvForm = makeKvEditor($('#form-editor'), () => state.current.body.form);
 
 $('#send-btn').addEventListener('click', sendRequest);
 $('#save-btn').addEventListener('click', saveRequest);
