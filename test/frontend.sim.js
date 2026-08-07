@@ -77,6 +77,19 @@ function check(name, cond) {
   check('params editor has one blank row', window.document.querySelectorAll('#params-editor .kv-row').length === 1);
   check('headers editor has one blank row', window.document.querySelectorAll('#headers-editor .kv-row').length === 1);
 
+  window.document.querySelector('[data-tab="headers"]').click();
+  await sleep(10);
+  check('clicking Headers tab shows headers pane', window.document.querySelector('#pane-headers').classList.contains('active'));
+  check('clicking Headers tab hides params pane', !window.document.querySelector('#pane-params').classList.contains('active'));
+
+  window.document.querySelector('[data-tab="body"]').click();
+  await sleep(10);
+  check('clicking Body tab shows body pane', window.document.querySelector('#pane-body').classList.contains('active'));
+
+  window.document.querySelector('[data-tab="params"]').click();
+  await sleep(10);
+  check('clicking Params tab shows params pane', window.document.querySelector('#pane-params').classList.contains('active'));
+
   const paramsEditor = window.document.querySelector('#params-editor');
   const headersEditor = window.document.querySelector('#headers-editor');
   const firstParamRow = paramsEditor.querySelector('.kv-row');
@@ -120,6 +133,59 @@ function check(name, cond) {
   await sleep(100);
   const put = c2.find((c) => c.urlPath === '/api/collections/c1' && c.opts.method === 'PUT');
   check('save persists edited request to collection', put && put.body.requests.some((rq) => rq.headers.some((h) => h.key === 'X-New')));
+
+  // Phase 3: content-type selector, empty row cleanup, form-data body
+  const { window: w3, calls: c3 } = boot();
+  await sleep(100);
+
+  check('content type selector exists', !!w3.document.querySelector('#body-content-type'));
+  check('content type selector has JSON option', w3.document.querySelector('#body-content-type option[value="application/json"]') !== null);
+
+  // type params then send; blank rows should be stripped
+  const pEditor = w3.document.querySelector('#params-editor');
+  const hEditor = w3.document.querySelector('#headers-editor');
+  typeInto(pEditor.querySelector('.kv-key'), 'page');
+  typeInto(pEditor.querySelector('.kv-value'), '2');
+  typeInto(hEditor.querySelector('.kv-key'), 'X-Test');
+  typeInto(hEditor.querySelector('.kv-value'), 'val');
+  typeInto(w3.document.querySelector('#url-input'), 'http://localhost:3000/api/execute');
+  w3.document.querySelector('#send-btn').click();
+  await sleep(100);
+  const sent3 = c3.filter((c) => c.urlPath === '/api/execute').pop();
+  check('sent request has no empty param rows', sent3 && sent3.body.request.params.every((p) => p.key.trim() !== ''));
+  check('sent request has no empty header rows', sent3 && sent3.body.request.headers.every((h) => h.key.trim() !== ''));
+
+  // form-data body input
+  w3.document.querySelector('#body-mode-select').value = 'form-data';
+  w3.document.querySelector('#body-mode-select').dispatchEvent(new w3.Event('change', { bubbles: true }));
+  await sleep(10);
+  const fEditor = w3.document.querySelector('#form-editor');
+  typeInto(fEditor.querySelector('.kv-key'), 'field1');
+  typeInto(fEditor.querySelector('.kv-value'), 'value1');
+  w3.document.querySelector('#send-btn').click();
+  await sleep(100);
+  const sent4 = c3.filter((c) => c.urlPath === '/api/execute').pop();
+  check('form-data sent with form key/value', sent4 && sent4.body.request.body.mode === 'form-data' && sent4.body.request.body.form.some((f) => f.key === 'field1' && f.value === 'value1'));
+  check('form-data has no empty form rows', sent4 && sent4.body.request.body.form.every((f) => f.key.trim() !== ''));
+
+  // switch back to raw, verify content type is sent
+  w3.document.querySelector('#body-mode-select').value = 'raw';
+  w3.document.querySelector('#body-mode-select').dispatchEvent(new w3.Event('change', { bubbles: true }));
+  await sleep(10);
+  typeInto(w3.document.querySelector('#raw-body'), '{"x":1}');
+  w3.document.querySelector('#send-btn').click();
+  await sleep(100);
+  const sent5 = c3.filter((c) => c.urlPath === '/api/execute').pop();
+  check('raw body sends content type from selector', sent5 && sent5.body.request.body.contentType === 'application/json');
+
+  // save form-data request, verify no empty rows persisted
+  w3.document.querySelector('#body-mode-select').value = 'form-data';
+  w3.document.querySelector('#body-mode-select').dispatchEvent(new w3.Event('change', { bubbles: true }));
+  await sleep(10);
+  w3.document.querySelector('#save-btn').click();
+  await sleep(100);
+  const put3 = c3.find((c) => c.urlPath === '/api/collections/c1' && c.opts.method === 'PUT');
+  check('save clean-up: no empty param rows in saved request', put3 && put3.body.requests.some((rq) => rq.params && rq.params.every((p) => p.key.trim() !== '')));
 
   const failed = results.filter((r) => !r.pass);
   console.log(failed.length ? `\n${failed.length} FAILED` : '\nALL PASS');

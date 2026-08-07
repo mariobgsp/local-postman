@@ -40,3 +40,17 @@ test('buildUrlWithParams returns url unchanged when no params', () => {
   assert.strictEqual(buildUrlWithParams('https://api.example.com/users', []), 'https://api.example.com/users');
   assert.strictEqual(buildUrlWithParams('https://api.example.com/users', undefined), 'https://api.example.com/users');
 });
+
+test('buildUrlWithParams templates param keys and values', () => {
+  const url = buildUrlWithParams('https://api.example.com/users', [
+    { key: '{{paramKey}}', value: '{{paramValue}}', enabled: true },
+  ], { paramKey: 'page', paramValue: '2' });
+  assert.strictEqual(url, 'https://api.example.com/users?page=2');
+});
+
+test('buildUrlWithParams leaves unknown variables untouched in params', () => {
+  const url = buildUrlWithParams('https://api.example.com/users', [
+    { key: 'page', value: '{{unknown}}', enabled: true },
+  ], {});
+  assert.strictEqual(url, 'https://api.example.com/users?page=%7B%7Bunknown%7D%7D');
+});

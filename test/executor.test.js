@@ -132,3 +132,62 @@ test('request timeout', async () => {
   assert.strictEqual(result.timedOut, true);
   assert.match(result.error, /timed out/);
 });
+
+test('raw body templates variables', async () => {
+  let got = null;
+  const { server, url } = await startTestServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      got = body;
+      res.end('ok');
+    });
+  });
+  await executeRequest({
+    method: 'POST',
+    url: url() + '/thing',
+    body: { mode: 'raw', contentType: 'application/json', raw: '{"token":"{{token}}"}' },
+  }, { environment: { token: 'abc123' } });
+  server.close();
+  assert.strictEqual(got, '{"token":"abc123"}');
+});
+
+test('form-data body templates variables', async () => {
+  let got = null;
+  const { server, url } = await startTestServer((req, res) => {
+    let body = '';
+    req.on('data', (c) => (body += c));
+    req.on('end', () => {
+      got = { ct: req.headers['content-type'], body };
+      res.end('ok');
+    });
+  });
+  await executeRequest({
+    method: 'POST',
+    url: url() + '/form',
+    body: {
+      mode: 'form-data',
+      form: [
+        { key: 'user', value: '{{token}}', enabled: true },
+      ],
+    },
+  }, { environment: { token: 'abc123' } });
+  server.close();
+  assert.strictEqual(got.ct, 'application/x-www-form-urlencoded');
+  assert.strictEqual(got.body, 'user=abc123');
+});
+
+test('params templates variables in URL', async () => {
+  let gotUrl = null;
+  const { server, url } = await startTestServer((req, res) => {
+    gotUrl = req.url;
+    res.end('ok');
+  });
+  await executeRequest({
+    method: 'GET',
+    url: url() + '/users',
+    params: [{ key: 'filter', value: '{{filter}}', enabled: true }],
+  }, { environment: { filter: 'active' } });
+  server.close();
+  assert.ok(gotUrl.includes('filter=active'));
+});

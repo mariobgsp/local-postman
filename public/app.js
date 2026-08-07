@@ -119,7 +119,7 @@ function wireTabs(navSel, paneSel) {
       nav.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       panes.querySelectorAll('.pane').forEach((p) => p.classList.remove('active'));
-      panes.querySelector('#' + btn.dataset.tab).classList.add('active');
+      panes.querySelector('#pane-' + btn.dataset.tab).classList.add('active');
     });
   });
 }
@@ -129,9 +129,21 @@ function syncFromUi() {
   state.current.url = $('#url-input').value;
   state.current.name = $('#name-input').value;
   state.current.body.mode = $('#body-mode-select').value;
+  state.current.body.contentType = $('#body-content-type').value;
   state.current.body.raw = $('#raw-body').value;
   state.current.preScript = $('#prescript-input').value;
   state.current.tests = $('#tests-input').value;
+}
+
+function cleanRequest(req) {
+  return {
+    ...req,
+    params: (req.params || []).filter((p) => p.key !== '' || p.value !== ''),
+    headers: (req.headers || []).filter((h) => h.key !== '' || h.value !== ''),
+    body: req.body
+      ? { ...req.body, form: (req.body.form || []).filter((f) => f.key !== '' || f.value !== '') }
+      : req.body,
+  };
 }
 
 function syncToUi() {
@@ -139,6 +151,7 @@ function syncToUi() {
   $('#url-input').value = state.current.url;
   $('#name-input').value = state.current.name;
   $('#body-mode-select').value = state.current.body.mode;
+  $('#body-content-type').value = state.current.body.contentType || 'application/json';
   $('#raw-body').value = state.current.body.raw;
   $('#prescript-input').value = state.current.preScript;
   $('#tests-input').value = state.current.tests;
@@ -148,6 +161,7 @@ function syncToUi() {
   const isForm = state.current.body.mode === 'form-data';
   $('#raw-body').classList.toggle('hidden', isForm);
   $('#form-editor').classList.toggle('hidden', !isForm);
+  $('#body-content-type').classList.toggle('hidden', isForm);
 }
 
 function renderRequestNode(req, coll) {
@@ -307,7 +321,7 @@ async function sendRequest() {
   btn.disabled = true;
   btn.textContent = 'Sending…';
   try {
-    const result = await api('/api/execute', 'POST', { request: state.current });
+    const result = await api('/api/execute', 'POST', { request: cleanRequest(state.current) });
     renderResponse(result);
     state.history = await api('/api/history');
     renderHistory();
@@ -330,8 +344,9 @@ async function saveRequest() {
   if (!state.current.id) state.current.id = crypto.randomUUID();
   if (!coll.requests) coll.requests = [];
   const idx = coll.requests.findIndex((r) => r.id === state.current.id);
-  if (idx >= 0) coll.requests[idx] = state.current;
-  else coll.requests.push(state.current);
+  const saved = cleanRequest(state.current);
+  if (idx >= 0) coll.requests[idx] = saved;
+  else coll.requests.push(saved);
   await api('/api/collections/' + coll.id, 'PUT', coll);
   state.collections = await api('/api/collections');
   renderCollections();
@@ -374,6 +389,7 @@ $('#body-mode-select').addEventListener('change', (e) => {
   const isForm = e.target.value === 'form-data';
   $('#raw-body').classList.toggle('hidden', isForm);
   $('#form-editor').classList.toggle('hidden', !isForm);
+  $('#body-content-type').classList.toggle('hidden', isForm);
 });
 document.querySelectorAll('.side-tab').forEach((btn) => {
   btn.addEventListener('click', () => {

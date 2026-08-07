@@ -82,7 +82,7 @@ button:hover { border-color: var(--accent); }
 .tab.active { color: var(--text); border-bottom: 2px solid var(--accent); }
 .pane { display: none; }
 .pane.active { display: block; }
-.pane-toolbar { margin-bottom: 8px; }
+.pane-toolbar { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
 #raw-body { width: 100%; min-height: 150px; resize: vertical; }
 #prescript-input, #tests-input { width: 100%; min-height: 120px; resize: vertical; }
 .kv-row { display: flex; gap: 6px; margin-bottom: 6px; }
