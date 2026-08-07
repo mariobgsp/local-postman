@@ -51,7 +51,7 @@ function mockFetchRuntime(urlPath, opts, calls, collections) {
     return respond({ activeId: null, globals: [], environments: [] });
   if (urlPath === '/api/execute') {
     return respond({
-      status: 200, statusText: 'OK', headers: [], body: '{}', durationMs: 5,
+      status: 200, statusText: 'OK', headers: [], body: '{"x":1}', durationMs: 5,
       sizeBytes: 2, testResults: [], logs: [], error: null, environment: {}, globals: {},
     });
   }
@@ -186,6 +186,40 @@ function check(name, cond) {
   await sleep(100);
   const put3 = c3.find((c) => c.urlPath === '/api/collections/c1' && c.opts.method === 'PUT');
   check('save clean-up: no empty param rows in saved request', put3 && put3.body.requests.some((rq) => rq.params && rq.params.every((p) => p.key.trim() !== '')));
+
+  // Phase 4: keyboard shortcut, pretty toggle, tree actions, send color
+  const { window: w4, calls: c4 } = boot({ collections: [{ id: 'c1', name: 'C', folders: [], requests: [savedReq] }] });
+  await sleep(100);
+
+  typeInto(w4.document.querySelector('#url-input'), 'http://localhost:3000/api/execute');
+  w4.document.querySelector('#url-input').focus();
+  w4.document.dispatchEvent(new w4.KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }));
+  await sleep(100);
+  check('Ctrl+Enter sends the request', c4.some((c) => c.urlPath === '/api/execute'));
+  await sleep(50);
+  check('send button shows success color after 200', w4.document.querySelector('#send-btn').classList.contains('send-ok'));
+  check('send button not showing error color', !w4.document.querySelector('#send-btn').classList.contains('send-err'));
+  check('send button keeps kbd hint after sending', w4.document.querySelectorAll('#send-btn .kbd-hint').length === 2);
+
+  const prettyBtn = w4.document.querySelector('#resp-pretty-btn');
+  check('pretty button is enabled after response', prettyBtn && !prettyBtn.disabled);
+  prettyBtn.click();
+  const preText = w4.document.querySelector('#resp-body-pre').textContent;
+  check('pretty toggle formats JSON body', preText.includes('\n  "x"'));
+
+  const reqNode = w4.document.querySelector('.req-node');
+  const delBtn = reqNode.querySelector('.req-del');
+  check('request node has delete action', !!delBtn);
+  delBtn.click();
+  await sleep(100);
+  const delReqPut = c4.filter((c) => c.urlPath === '/api/collections/c1' && c.opts.method === 'PUT').pop();
+  check('deleting request persists via PUT', delReqPut && delReqPut.body.requests.length === 0);
+
+  const w4b = boot({ collections: [{ id: 'c1', name: 'C', folders: [], requests: [savedReq] }] });
+  await sleep(100);
+  w4b.window.document.querySelector('.req-node').dispatchEvent(new w4b.window.Event('click', { bubbles: true }));
+  await sleep(50);
+  check('loaded request is marked active', w4b.window.document.querySelector('.req-node').classList.contains('active'));
 
   const failed = results.filter((r) => !r.pass);
   console.log(failed.length ? `\n${failed.length} FAILED` : '\nALL PASS');

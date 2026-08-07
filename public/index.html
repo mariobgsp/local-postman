@@ -3,12 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="color-scheme" content="dark">
 <title>Local Postman</title>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
 <header id="topbar">
-  <div class="brand">Local Postman</div>
+  <div class="brand"><span class="brand-mark" aria-hidden="true">&#9889;</span><span>Local Postman</span></div>
   <div class="spacer"></div>
   <select id="env-select"></select>
   <button id="env-manage-btn">Variables</button>
@@ -22,10 +23,12 @@
     <div id="side-collections" class="side-pane">
       <button id="new-collection-btn">+ New Collection</button>
       <div id="collection-tree"></div>
+      <div class="empty-state" id="coll-empty">No collections yet</div>
     </div>
     <div id="side-history" class="side-pane hidden">
       <button id="clear-history-btn">Clear</button>
       <div id="history-list"></div>
+      <div class="empty-state hidden" id="hist-empty">No history yet</div>
     </div>
   </aside>
   <section id="workspace">
@@ -41,7 +44,7 @@
           <option>OPTIONS</option>
         </select>
         <input id="url-input" placeholder="https://api.example.com/users" spellcheck="false">
-        <button id="send-btn">Send</button>
+        <button id="send-btn">Send <kbd class="kbd-hint">Ctrl</kbd><kbd class="kbd-hint">Enter</kbd></button>
         <button id="save-btn">Save</button>
       </div>
       <div id="request-name-line">
@@ -84,10 +87,10 @@
     </div>
     <div id="response">
       <div id="response-meta">
-        <span id="resp-status"></span>
-        <span id="resp-time"></span>
-        <span id="resp-size"></span>
-        <span id="resp-error"></span>
+        <span id="resp-status" class="status-pill"></span>
+        <span class="chip" id="resp-time"></span>
+        <span class="chip" id="resp-size"></span>
+        <span class="chip" id="resp-error"></span>
       </div>
       <nav class="tabs" id="response-tabs">
         <button class="tab active" data-tab="resp-body">Body</button>
@@ -95,7 +98,10 @@
         <button class="tab" data-tab="resp-tests">Test Results</button>
         <button class="tab" data-tab="resp-console">Console</button>
       </nav>
-      <div class="pane active" id="pane-resp-body"><pre id="resp-body-pre"></pre></div>
+      <div class="pane active" id="pane-resp-body">
+        <div class="resp-toolbar"><button id="resp-pretty-btn" class="tool-btn" disabled>Pretty</button></div>
+        <pre id="resp-body-pre"></pre>
+      </div>
       <div class="pane" id="pane-resp-headers"><pre id="resp-headers-pre"></pre></div>
       <div class="pane" id="pane-resp-tests"><div id="resp-tests-list"></div></div>
       <div class="pane" id="pane-resp-console"><pre id="resp-console-pre"></pre></div>

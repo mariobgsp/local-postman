@@ -191,3 +191,35 @@ test('params templates variables in URL', async () => {
   server.close();
   assert.ok(gotUrl.includes('filter=active'));
 });
+
+test('pre-script local variables resolve in request templating', async () => {
+  let got = null;
+  const { server, url } = await startTestServer((req, res) => {
+    got = req.url;
+    res.end('ok');
+  });
+  const result = await executeRequest({
+    method: 'GET',
+    url: url() + '/{{page}}',
+    preScript: "pm.variables.set('page', '42');",
+  });
+  server.close();
+  assert.strictEqual(result.status, 200);
+  assert.ok(got.endsWith('/42'));
+});
+
+test('GET with a body is sent without a body', async () => {
+  let gotBody = '';
+  const { server, url } = await startTestServer((req, res) => {
+    req.on('data', (c) => (gotBody += c));
+    req.on('end', () => res.end('ok'));
+  });
+  const result = await executeRequest({
+    method: 'GET',
+    url: url() + '/',
+    body: { mode: 'raw', raw: '{"should":"not-send"}' },
+  });
+  server.close();
+  assert.strictEqual(result.status, 200);
+  assert.strictEqual(gotBody, '');
+});

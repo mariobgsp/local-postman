@@ -41,10 +41,11 @@ function createServer({ dataDir = process.env.DATA_DIR || DEFAULT_DATA_DIR } = {
   });
   app.delete('/api/collections/:id', (req, res) => {
     const collections = load(collectionsFile, []);
-    save(
-      collectionsFile,
-      collections.filter((c) => c.id !== req.params.id)
-    );
+    const next = collections.filter((c) => c.id !== req.params.id);
+    if (next.length === collections.length) {
+      return res.status(404).json({ error: 'Collection not found' });
+    }
+    save(collectionsFile, next);
     res.status(204).end();
   });
 
