@@ -99,3 +99,12 @@ test('execute persists history and script-set variables', async () => {
   server.close();
   upstream.server.close();
 });
+
+test('DELETE unknown collection returns 404', async () => {
+  const dir = tempDir();
+  const { server, base } = await startApp(dir);
+  const res = await api(base, 'DELETE', '/api/collections/nope');
+  server.close();
+  assert.strictEqual(res.status, 404);
+  assert.strictEqual(res.data.error, 'Collection not found');
+});

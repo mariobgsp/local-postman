@@ -6,7 +6,10 @@ const state = {
   envState: { activeId: null, globals: [], environments: [] },
   currentCollectionId: null,
   current: emptyRequest(),
+  lastResponse: null,
 };
+
+let prettyBody = false;
 
 function emptyRequest() {
   return {
@@ -126,6 +129,7 @@ function wireTabs(navSel, paneSel) {
 
 function syncFromUi() {
   state.current.method = $('#method-select').value;
+  $('#method-select').className = 'method-select-' + state.current.method;
   state.current.url = $('#url-input').value;
   state.current.name = $('#name-input').value;
   state.current.body.mode = $('#body-mode-select').value;
@@ -148,6 +152,7 @@ function cleanRequest(req) {
 
 function syncToUi() {
   $('#method-select').value = state.current.method;
+  $('#method-select').className = 'method-select-' + state.current.method;
   $('#url-input').value = state.current.url;
   $('#name-input').value = state.current.name;
   $('#body-mode-select').value = state.current.body.mode;
@@ -164,14 +169,38 @@ function syncToUi() {
   $('#body-content-type').classList.toggle('hidden', isForm);
 }
 
-function renderRequestNode(req, coll) {
+function renderRequestNode(req, coll, folder) {
   const el = document.createElement('div');
   el.className = 'req-node';
-  el.innerHTML = `<span class="method method-${req.method}">${req.method}</span><span class="req-name">${esc(req.name)}</span>`;
+  el.innerHTML = `
+    <span class="method method-${req.method}">${req.method}</span>
+    <span class="req-name">${esc(req.name)}</span>
+    <button class="icon-btn req-rename" title="Rename">&#9998;</button>
+    <button class="icon-btn req-del" title="Delete">&#10005;</button>`;
   el.addEventListener('click', () => {
+    document.querySelectorAll('.req-node').forEach((n) => n.classList.remove('active'));
+    el.classList.add('active');
     state.current = JSON.parse(JSON.stringify(req));
     state.currentCollectionId = coll.id;
     syncToUi();
+  });
+  el.querySelector('.req-rename').addEventListener('click', async (e) => {
+    e.stopPropagation();
+    const name = prompt('Request name', req.name) || req.name;
+    req.name = name;
+    await api('/api/collections/' + coll.id, 'PUT', coll);
+    state.collections = await api('/api/collections');
+    renderCollections();
+  });
+  el.querySelector('.req-del').addEventListener('click', async (e) => {
+    e.stopPropagation();
+    if (!confirm('Delete request?')) return;
+    const list = folder ? folder.requests : coll.requests;
+    const idx = list.indexOf(req);
+    if (idx >= 0) list.splice(idx, 1);
+    await api('/api/collections/' + coll.id, 'PUT', coll);
+    state.collections = await api('/api/collections');
+    renderCollections();
   });
   return el;
 }
@@ -179,6 +208,7 @@ function renderRequestNode(req, coll) {
 function renderCollections() {
   const tree = $('#collection-tree');
   tree.innerHTML = '';
+  $('#coll-empty').classList.toggle('hidden', state.collections.length > 0);
   state.collections.forEach((coll) => {
     const div = document.createElement('div');
     div.className = 'coll-node';
@@ -193,8 +223,27 @@ function renderCollections() {
     (coll.folders || []).forEach((folder) => {
       const f = document.createElement('div');
       f.className = 'folder-node';
-      f.innerHTML = `<div class="folder-head"><span>&#128193; ${esc(folder.name)}</span></div>`;
-      (folder.requests || []).forEach((req) => f.appendChild(renderRequestNode(req, coll)));
+      f.innerHTML = `<div class="folder-head"><span>&#128193; ${esc(folder.name)}</span>
+        <button class="icon-btn folder-rename" title="Rename folder">&#9998;</button>
+        <button class="icon-btn folder-del" title="Delete folder">&#10005;</button></div>`;
+      f.querySelector('.folder-rename').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const name = prompt('Folder name', folder.name) || folder.name;
+        folder.name = name;
+        await api('/api/collections/' + coll.id, 'PUT', coll);
+        state.collections = await api('/api/collections');
+        renderCollections();
+      });
+      f.querySelector('.folder-del').addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!confirm('Delete folder?')) return;
+        const idx = coll.folders.indexOf(folder);
+        if (idx >= 0) coll.folders.splice(idx, 1);
+        await api('/api/collections/' + coll.id, 'PUT', coll);
+        state.collections = await api('/api/collections');
+        renderCollections();
+      });
+      (folder.requests || []).forEach((req) => f.appendChild(renderRequestNode(req, coll, folder)));
       bodyEl.appendChild(f);
     });
     (coll.requests || []).forEach((req) => bodyEl.appendChild(renderRequestNode(req, coll)));
@@ -218,6 +267,7 @@ function renderCollections() {
 function renderHistory() {
   const listEl = $('#history-list');
   listEl.innerHTML = '';
+  $('#hist-empty').classList.toggle('hidden', state.history.length > 0);
   state.history.forEach((h) => {
     const el = document.createElement('div');
     el.className = 'history-item';
@@ -284,23 +334,31 @@ function renderEnvModal() {
   });
 }
 
-function pretty(text) {
+function formatBody(text, parsed) {
   if (!text) return '';
-  try {
-    return JSON.stringify(JSON.parse(text), null, 2);
-  } catch {
-    return text;
+  if (prettyBody) {
+    if (parsed !== undefined) return JSON.stringify(parsed, null, 2);
+    try { return JSON.stringify(JSON.parse(text), null, 2); } catch { return text; }
   }
+  return text;
 }
 
 function renderResponse(r) {
+  state.lastResponse = r;
   $('#resp-error').textContent = r.error ? 'Error: ' + r.error : '';
   const statusEl = $('#resp-status');
   statusEl.textContent = r.status != null ? r.status + ' ' + (r.statusText || '') : '';
-  statusEl.className = r.status >= 400 ? 'err' : 'ok';
+  statusEl.classList.toggle('ok', r.status != null && r.status >= 200 && r.status < 400);
+  statusEl.classList.toggle('err', r.status != null && r.status >= 400);
+  statusEl.classList.toggle('none', r.status == null);
   $('#resp-time').textContent = r.durationMs != null ? r.durationMs + ' ms' : '';
   $('#resp-size').textContent = r.sizeBytes != null ? r.sizeBytes + ' B' : '';
-  $('#resp-body-pre').textContent = pretty(r.body);
+  const prettyBtn = $('#resp-pretty-btn');
+  let parseable = false;
+  let parsedBody;
+  try { if (r.body) { parsedBody = JSON.parse(r.body); parseable = true; } } catch {}
+  $('#resp-body-pre').textContent = formatBody(r.body, parsedBody);
+  prettyBtn.disabled = !parseable;
   $('#resp-headers-pre').textContent = (r.headers || [])
     .map((h) => h.key + ': ' + h.value)
     .join('\n');
@@ -313,11 +371,16 @@ function renderResponse(r) {
           `<div class="test-row ${t.pass ? 'pass' : 'fail'}">${t.pass ? '&#10003;' : '&#10007;'} ${esc(t.name)}${t.error ? ' — ' + esc(t.error) : ''}</div>`
       )
       .join('') || '<div class="muted">No tests</div>';
+  const btn = $('#send-btn');
+  btn.classList.remove('send-ok', 'send-err');
+  if (r.status != null && r.status >= 200 && r.status < 400) btn.classList.add('send-ok');
+  else if (r.status != null && r.status >= 400) btn.classList.add('send-err');
 }
 
 async function sendRequest() {
   syncFromUi();
   const btn = $('#send-btn');
+  btn.classList.remove('send-ok', 'send-err');
   btn.disabled = true;
   btn.textContent = 'Sending…';
   try {
@@ -329,7 +392,7 @@ async function sendRequest() {
     renderResponse({ error: 'Failed to reach local server: ' + err.message });
   } finally {
     btn.disabled = false;
-    btn.textContent = 'Send';
+    btn.innerHTML = 'Send <kbd class="kbd-hint">Ctrl</kbd><kbd class="kbd-hint">Enter</kbd>';
   }
 }
 
@@ -358,6 +421,22 @@ const kvForm = makeKvEditor($('#form-editor'), () => state.current.body.form);
 
 $('#send-btn').addEventListener('click', sendRequest);
 $('#save-btn').addEventListener('click', saveRequest);
+$('#resp-pretty-btn').addEventListener('click', () => {
+  prettyBody = !prettyBody;
+  $('#resp-pretty-btn').classList.toggle('active', prettyBody);
+  $('#resp-pretty-btn').textContent = prettyBody ? 'Raw' : 'Pretty';
+  const last = state.lastResponse;
+  if (last) $('#resp-body-pre').textContent = formatBody(last.body);
+});
+document.addEventListener('keydown', (e) => {
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key === 'Enter') { e.preventDefault(); sendRequest(); }
+  else if (mod && (e.key === 's' || e.key === 'S')) { e.preventDefault(); saveRequest(); }
+  else if (e.key === 'Escape') {
+    if (!$('#modal-overlay').classList.contains('hidden')) $('#modal-overlay').classList.add('hidden');
+    else { $('#url-input').focus(); $('#url-input').select(); }
+  }
+});
 $('#new-collection-btn').addEventListener('click', async () => {
   await api('/api/collections', 'POST', { name: 'New Collection' });
   state.collections = await api('/api/collections');
