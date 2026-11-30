@@ -375,10 +375,4 @@ input, textarea { transition: border-color .12s ease; }
 #env-add-btn { color: var(--muted); }
 
 /* ---------- misc hooks ---------- */
-.env-chip { display: inline-flex; align-items: center; gap: 6px; }
-.env-chip::before {
-  content: '';
-  width: 6px; height: 6px; border-radius: 50%;
-  background: var(--green); flex-shrink: 0;
-}
 .hidden { display: none !important; }
